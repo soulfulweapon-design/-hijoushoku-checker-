@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>非常食チェッカー（家族共有版）</title>
+<meta name="theme-color" content="#e8590c">
+<style>
+  :root{
+    --bg:#fff8f0; --card:#ffffff; --text:#2b2118; --muted:#8a7a6a;
+    --accent:#e8590c; --accent-dark:#c24e02;
+    --red:#d64541; --red-bg:#fdecea;
+    --orange:#e8890c; --orange-bg:#fff3e0;
+    --green:#2e9e5b; --green-bg:#e6f5ec;
+    --gray-bg:#f1ece5; --border:#e8ddd0;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:16px; line-height:1.5;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:16px 14px 110px;}
+  h1{font-size:22px; margin:6px 0 2px;}
+  .sub{color:var(--muted); font-size:13px; margin:0 0 14px;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+        padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(90,60,20,.06);}
+  label{display:block; font-size:13px; font-weight:700; margin:12px 0 4px;}
+  label:first-child{margin-top:0;}
+  input[type="text"],input[type="email"],input[type="password"],input[type="number"],
+  input[type="date"],input[type="month"],input[type="search"],textarea,select{
+    width:100%; padding:13px 12px; font-size:16px; border:1.5px solid var(--border);
+    border-radius:10px; background:#fff; color:var(--text);
+  }
+  textarea{resize:vertical; min-height:56px;}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:50px; padding:12px 18px; border:none; border-radius:12px;
+    font-size:16px; font-weight:700; cursor:pointer; background:var(--gray-bg); color:var(--text);
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--accent); color:#fff;}
+  .btn-primary:active{background:var(--accent-dark);}
+  .btn-block{width:100%;}
+  .btn-small{min-height:44px; padding:8px 14px; font-size:14px; border-radius:10px;}
+  .btn-danger{background:var(--red-bg); color:var(--red);}
+  .btn:disabled{opacity:.5;}
+  .row{display:flex; gap:10px;}
+  .row > *{flex:1;}
+  .error{background:var(--red-bg); color:var(--red); border-radius:10px; padding:12px; font-size:14px; margin-top:12px; display:none;}
+  .notice{background:var(--orange-bg); color:#8a5a00; border-radius:10px; padding:12px; font-size:14px; margin-top:12px; display:none;}
+  .link-btn{background:none; border:none; color:var(--accent); font-size:14px; font-weight:700;
+            padding:10px 4px; cursor:pointer; text-decoration:underline;}
+
+  /* 状態ボード */
+  .board{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:12px;}
+  .board .cell{border-radius:var(--radius); padding:14px 8px; text-align:center; cursor:pointer; border:2px solid transparent;}
+  .board .cell .num{font-size:30px; font-weight:800; line-height:1.1;}
+  .board .cell .lbl{font-size:13px; font-weight:700;}
+  .cell-expired{background:var(--red-bg); color:var(--red);}
+  .cell-soon{background:var(--orange-bg); color:var(--orange);}
+  .cell-ok{background:var(--green-bg); color:var(--green);}
+  .board .cell.selected{border-color:currentColor;}
+
+  /* 置き場所ボタン */
+  .locs{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
+  .loc-btn{
+    min-height:48px; padding:10px 14px; border-radius:999px; border:2px solid var(--border);
+    background:#fff; font-size:15px; font-weight:700; cursor:pointer; color:var(--text);
+  }
+  .loc-btn .cnt{color:var(--muted); font-weight:400; font-size:13px; margin-left:4px;}
+  .loc-btn.selected{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .loc-btn.selected .cnt{color:#ffe3d3;}
+
+  /* アラート */
+  .alert{border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; font-weight:700; display:none;}
+  .alert-red{background:var(--red-bg); color:var(--red);}
+  .alert-orange{background:var(--orange-bg); color:#9a6200;}
+
+  /* アイテム一覧 */
+  .item{background:var(--card); border:1px solid var(--border); border-left:6px solid var(--border);
+        border-radius:var(--radius); padding:14px 16px; margin-bottom:10px;}
+  .item.st-expired{border-left-color:var(--red);}
+  .item.st-soon{border-left-color:var(--orange);}
+  .item.st-ok{border-left-color:var(--green);}
+  .item-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px;}
+  .item-name{font-size:17px; font-weight:800; word-break:break-all;}
+  .item-loc{display:inline-block; background:var(--gray-bg); border-radius:999px;
+            padding:2px 10px; font-size:12px; font-weight:700; margin-top:4px;}
+  .item-expiry{font-size:14px; margin-top:6px;}
+  .days{font-weight:800;}
+  .days-expired{color:var(--red);}
+  .days-soon{color:var(--orange);}
+  .days-ok{color:var(--green);}
+  .days-none{color:var(--muted);}
+  .item-memo{font-size:13px; color:var(--muted); margin-top:4px; white-space:pre-wrap; word-break:break-all;}
+  .item-actions{display:flex; align-items:center; gap:8px; margin-top:12px;}
+  .qty{display:flex; align-items:center; gap:4px; margin-right:auto;}
+  .qty-btn{width:48px; height:48px; border-radius:12px; border:1.5px solid var(--border);
+           background:#fff; font-size:22px; font-weight:800; cursor:pointer; color:var(--text);}
+  .qty-num{min-width:64px; text-align:center; font-size:17px; font-weight:800;}
+  .empty{text-align:center; color:var(--muted); padding:36px 10px;}
+
+  /* 追加ボタン（画面下固定） */
+  .fab-bar{position:fixed; left:0; right:0; bottom:0; padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+           background:linear-gradient(transparent, var(--bg) 30%);}
+  .fab-bar .inner{max-width:640px; margin:0 auto;}
+
+  /* モーダル */
+  .modal-bg{position:fixed; inset:0; background:rgba(40,25,10,.5); display:none;
+            align-items:flex-end; justify-content:center; z-index:50;}
+  .modal-bg.open{display:flex;}
+  .modal{background:#fff; width:100%; max-width:640px; max-height:92dvh; overflow-y:auto;
+         border-radius:20px 20px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom));}
+  .modal h2{margin:0 0 6px; font-size:19px;}
+  .seg{display:flex; gap:8px;}
+  .seg button{flex:1; min-height:48px; border-radius:10px; border:2px solid var(--border);
+              background:#fff; font-size:15px; font-weight:700; cursor:pointer; color:var(--text);}
+  .seg button.selected{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .form-locs{display:flex; flex-wrap:wrap; gap:8px;}
+
+  .topbar{display:flex; justify-content:space-between; align-items:center; gap:10px;}
+  .user-mail{font-size:12px; color:var(--muted); word-break:break-all;}
+  .hidden{display:none !important;}
+  .setup{background:#fff3e0; border:2px solid var(--orange); border-radius:var(--radius); padding:18px;}
+  .setup code{background:#fff; padding:1px 6px; border-radius:6px; font-size:14px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== 読み込み中（真っ白防止） ===== -->
+  <div id="loading-view">
+    <h1>非常食チェッカー</h1>
+    <p class="sub" id="loading-text">読み込み中…</p>
+  </div>
+
+  <!-- ===== 設定未入力の案内 ===== -->
+  <div id="setup-view" class="hidden">
+    <h1>非常食チェッカー</h1>
+    <p class="sub">家族共有版</p>
+    <div class="setup">
+      <p><strong>Firebaseの設定がまだ入っていません。</strong></p>
+      <p>手順書（<code>手順書.md</code>）を見ながらFirebaseプロジェクトを作り、このファイル（<code>index.html</code>）の冒頭にある
+      <code>firebaseConfig</code> のところに、自分のプロジェクトの設定値を貼ってください。</p>
+      <p>設定を貼って保存し、ページを開き直すとログイン画面が出ます。</p>
+    </div>
+  </div>
+
+  <!-- ===== ログイン画面 ===== -->
+  <div id="auth-view" class="hidden">
+    <h1>非常食チェッカー</h1>
+    <p class="sub">家族で共有できる非常食の賞味期限チェック</p>
+    <div class="card">
+      <label for="auth-email">メールアドレス</label>
+      <input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com">
+      <label for="auth-password">パスワード（6文字以上）</label>
+      <input type="password" id="auth-password" autocomplete="current-password" placeholder="パスワード">
+      <div class="error" id="auth-error"></div>
+      <div class="notice" id="auth-notice"></div>
+      <div style="height:14px"></div>
+      <button class="btn btn-primary btn-block" id="btn-login">ログイン</button>
+      <div style="height:10px"></div>
+      <button class="btn btn-block" id="btn-register">はじめての人はこちら（新規登録）</button>
+      <div style="text-align:center">
+        <button class="link-btn" id="btn-reset">パスワードを忘れたら（再設定メールを送る）</button>
+      </div>
+    </div>
+    <p class="sub">家族みんなが各自のメールアドレスで登録して、同じ一覧を共有できます。</p>
+  </div>
+
+  <!-- ===== アプリ画面 ===== -->
+  <div id="app-view" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>非常食チェッカー</h1>
+        <div class="user-mail" id="user-mail"></div>
+      </div>
+      <button class="btn btn-small" id="btn-logout">ログアウト</button>
+    </div>
+    <div style="height:12px"></div>
+
+    <div class="alert alert-red" id="alert-expired"></div>
+    <div class="alert alert-orange" id="alert-soon"></div>
+
+    <div class="board">
+      <div class="cell cell-expired" data-status-filter="expired">
+        <div class="num" id="count-expired">0</div><div class="lbl">期限切れ</div>
+      </div>
+      <div class="cell cell-soon" data-status-filter="soon">
+        <div class="num" id="count-soon">0</div><div class="lbl">30日以内</div>
+      </div>
+      <div class="cell cell-ok" data-status-filter="ok">
+        <div class="num" id="count-ok">0</div><div class="lbl">期限内</div>
+      </div>
+    </div>
+
+    <div class="locs" id="loc-filters"></div>
+
+    <input type="search" id="search" placeholder="名前で検索（例：ようかん）">
+    <div style="height:12px"></div>
+
+    <div id="item-list"></div>
+    <div class="empty hidden" id="empty-msg"></div>
+
+    <div class="fab-bar">
+      <div class="inner">
+        <button class="btn btn-primary btn-block" id="btn-add">＋ 非常食を登録する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 登録・編集モーダル ===== -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h2 id="modal-title">非常食を登録</h2>
+
+    <label for="f-name">名前</label>
+    <input type="text" id="f-name" placeholder="例：アルファ米 五目ごはん">
+
+    <div class="row">
+      <div>
+        <label for="f-qty">個数</label>
+        <input type="number" id="f-qty" min="0" step="1" value="1" inputmode="numeric">
+      </div>
+      <div>
+        <label for="f-unit">単位</label>
+        <input type="text" id="f-unit" list="unit-list" value="個">
+        <datalist id="unit-list">
+          <option value="個"></option><option value="袋"></option><option value="本"></option>
+          <option value="缶"></option><option value="箱"></option><option value="食"></option>
+          <option value="リットル"></option>
+        </datalist>
+      </div>
+    </div>
+
+    <label>置き場所</label>
+    <div class="form-locs" id="form-locs"></div>
+
+    <label>賞味期限</label>
+    <div class="seg" id="expiry-seg">
+      <button type="button" data-expiry-type="date">日付まで</button>
+      <button type="button" data-expiry-type="month">年月のみ</button>
+      <button type="button" data-expiry-type="none">未登録</button>
+    </div>
+    <div style="height:10px"></div>
+    <input type="date" id="f-expiry-date">
+    <input type="month" id="f-expiry-month" class="hidden">
+
+    <label for="f-memo">メモ（任意）</label>
+    <textarea id="f-memo" placeholder="例：押入れの奥の箱、開封済み など"></textarea>
+
+    <div class="error" id="form-error"></div>
+    <div style="height:16px"></div>
+    <button class="btn btn-primary btn-block" id="btn-save">保存する</button>
+    <div style="height:10px"></div>
+    <div class="row">
+      <button class="btn" id="btn-cancel">キャンセル</button>
+      <button class="btn btn-danger hidden" id="btn-delete">削除する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// モジュールが読み込めない環境（ファイル直接開き等）で真っ白にならないための案内
+setTimeout(function () {
+  if (!window.__appBooted) {
+    var el = document.getElementById("loading-text");
+    if (el) el.innerHTML = "読み込みに失敗しました。<br>このアプリは、公開したURL（GitHub Pagesなど）から開いてください。" +
+      "<br>ファイルを直接ダブルクリックで開くと動きません。" +
+      "<br>公開URLで開いている場合は、通信環境を確認して再読み込みしてください。";
+  }
+}, 8000);
+</script>
+<script type="module">
+/* ============================================================
+   ★★★ ここに自分のFirebaseプロジェクトの設定を貼る ★★★
+   Firebaseコンソールで「ウェブアプリ」を登録すると表示される
+   firebaseConfig の中身を、下の "ここに貼る" の部分と
+   まるごと入れ替えてください（手順書.md のステップ5）。
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyBu-NKCLzMHNO2b2S81vYo3eHucBQMM4yc",
+  authDomain: "hijoushoku-checker.firebaseapp.com",
+  projectId: "hijoushoku-checker",
+  storageBucket: "hijoushoku-checker.firebasestorage.app",
+  messagingSenderId: "1028007057279",
+  appId: "1:1028007057279:web:1879e8dcb9079da43bec4a"
+};
+/* ============================================================ */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, collection, addDoc, doc, updateDoc, deleteDoc,
+  onSnapshot, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const LOCATIONS = ["収納", "颯希のバック", "颯志のバック", "真奈美のバック", "修のバック"];
+const SOON_DAYS = 30;
+
+const $ = (id) => document.getElementById(id);
+const isConfigured = !Object.values(firebaseConfig).some(v => !v || v.includes("ここに貼る"));
+
+if (!isConfigured) {
+  window.__appBooted = true;
+  $("loading-view").classList.add("hidden");
+  $("setup-view").classList.remove("hidden");
+  throw new Error("Firebase設定が未入力です");
+}
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const itemsCol = collection(db, "items");
+
+let currentUser = null;
+let items = [];               // Firestoreから受け取った全アイテム
+let filterLocation = "すべて";
+let filterStatus = "すべて";  // expired / soon / ok / すべて
+let searchText = "";
+let unsubscribe = null;
+
+// ---------- 期限の計算 ----------
+function effectiveExpiryDate(item) {
+  // 期限の「実効日」を返す。年月のみの場合はその月の末日。未登録は null。
+  if (item.expiryType === "date" && item.expiry) {
+    const [y, m, d] = item.expiry.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  if (item.expiryType === "month" && item.expiry) {
+    const [y, m] = item.expiry.split("-").map(Number);
+    return new Date(y, m, 0); // 翌月0日 = その月の末日
+  }
+  return null;
+}
+function daysLeft(item) {
+  const exp = effectiveExpiryDate(item);
+  if (!exp) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((exp - today) / 86400000);
+}
+function statusOf(item) {
+  const d = daysLeft(item);
+  if (d === null) return "none";
+  if (d < 0) return "expired";
+  if (d <= SOON_DAYS) return "soon";
+  return "ok";
+}
+function expiryLabel(item) {
+  if (item.expiryType === "date" && item.expiry) {
+    const [y, m, d] = item.expiry.split("-").map(Number);
+    return `賞味期限 ${y}年${m}月${d}日`;
+  }
+  if (item.expiryType === "month" && item.expiry) {
+    const [y, m] = item.expiry.split("-").map(Number);
+    return `賞味期限 ${y}年${m}月まで`;
+  }
+  return "賞味期限 未登録";
+}
+function daysLabel(item) {
+  const d = daysLeft(item);
+  if (d === null) return { text: "期限を確認して登録しよう", cls: "days-none" };
+  if (d < 0) return { text: `${-d}日前に切れています`, cls: "days-expired" };
+  if (d === 0) return { text: "今日まで！", cls: "days-soon" };
+  if (d <= SOON_DAYS) return { text: `あと${d}日`, cls: "days-soon" };
+  return { text: `あと${d}日`, cls: "days-ok" };
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ---------- 認証 ----------
+function authErrorJa(e) {
+  const map = {
+    "auth/invalid-email": "メールアドレスの形式が正しくありません。",
+    "auth/missing-password": "パスワードを入力してください。",
+    "auth/weak-password": "パスワードは6文字以上にしてください。",
+    "auth/email-already-in-use": "このメールアドレスは登録済みです。ログインしてください。",
+    "auth/invalid-credential": "メールアドレスかパスワードが違います。",
+    "auth/user-not-found": "このメールアドレスは登録されていません。新規登録してください。",
+    "auth/wrong-password": "パスワードが違います。",
+    "auth/too-many-requests": "試行回数が多すぎます。少し待ってから試してください。",
+    "auth/network-request-failed": "通信に失敗しました。ネット接続を確認してください。",
+    "auth/operation-not-allowed": "Firebase側でメール/パスワード認証が有効になっていません（手順書ステップ2）。",
+  };
+  return map[e.code] || `エラーが発生しました（${e.code || e.message}）`;
+}
+function showAuthError(msg) {
+  $("auth-error").textContent = msg;
+  $("auth-error").style.display = msg ? "block" : "none";
+}
+function showAuthNotice(msg) {
+  $("auth-notice").textContent = msg;
+  $("auth-notice").style.display = msg ? "block" : "none";
+}
+function authInputs() {
+  return { email: $("auth-email").value.trim().toLowerCase(), password: $("auth-password").value };
+}
+
+$("btn-login").addEventListener("click", async () => {
+  showAuthError(""); showAuthNotice("");
+  const { email, password } = authInputs();
+  try { await signInWithEmailAndPassword(auth, email, password); }
+  catch (e) { showAuthError(authErrorJa(e)); }
+});
+$("btn-register").addEventListener("click", async () => {
+  showAuthError(""); showAuthNotice("");
+  const { email, password } = authInputs();
+  try { await createUserWithEmailAndPassword(auth, email, password); }
+  catch (e) { showAuthError(authErrorJa(e)); }
+});
+$("btn-reset").addEventListener("click", async () => {
+  showAuthError(""); showAuthNotice("");
+  const { email } = authInputs();
+  if (!email) { showAuthError("先にメールアドレスを入力してください。"); return; }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    showAuthNotice("パスワード再設定メールを送りました。メールを確認してください（迷惑メールフォルダも）。");
+  } catch (e) { showAuthError(authErrorJa(e)); }
+});
+$("btn-logout").addEventListener("click", () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  window.__appBooted = true;
+  $("loading-view").classList.add("hidden");
+  currentUser = user;
+  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  if (user) {
+    $("auth-view").classList.add("hidden");
+    $("app-view").classList.remove("hidden");
+    $("user-mail").textContent = `ログイン中: ${user.email}`;
+    unsubscribe = onSnapshot(itemsCol, (snap) => {
+      items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, (e) => {
+      alert("データの読み込みに失敗しました。\n" +
+        (e.code === "permission-denied"
+          ? "このメールアドレスは許可リストに入っていない可能性があります（手順書ステップ4）。"
+          : e.message));
+    });
+  } else {
+    items = [];
+    $("app-view").classList.add("hidden");
+    $("auth-view").classList.remove("hidden");
+  }
+});
+
+// ---------- 表示 ----------
+function render() {
+  // 状態ボード（個数の合計）
+  const totals = { expired: 0, soon: 0, ok: 0 };
+  const locTotals = {};
+  for (const loc of LOCATIONS) locTotals[loc] = 0;
+  for (const it of items) {
+    const st = statusOf(it);
+    if (totals[st] !== undefined) totals[st] += Number(it.quantity) || 0;
+    if (locTotals[it.location] !== undefined) locTotals[it.location] += Number(it.quantity) || 0;
+  }
+  $("count-expired").textContent = totals.expired;
+  $("count-soon").textContent = totals.soon;
+  $("count-ok").textContent = totals.ok;
+  document.querySelectorAll("[data-status-filter]").forEach(el => {
+    el.classList.toggle("selected", el.dataset.statusFilter === filterStatus);
+  });
+
+  // 期限アラート
+  const expiredItems = items.filter(it => statusOf(it) === "expired");
+  const soonItems = items.filter(it => statusOf(it) === "soon");
+  const ae = $("alert-expired"), as = $("alert-soon");
+  if (expiredItems.length) {
+    ae.textContent = `⚠ 期限切れが ${expiredItems.length}種類（合計${totals.expired}個）あります。買い替え・処分を確認しましょう。`;
+    ae.style.display = "block";
+  } else ae.style.display = "none";
+  if (soonItems.length) {
+    as.textContent = `⏰ 30日以内に期限が来るものが ${soonItems.length}種類（合計${totals.soon}個）あります。先に食べる・買い足す計画を。`;
+    as.style.display = "block";
+  } else as.style.display = "none";
+
+  // 置き場所フィルター
+  const locBox = $("loc-filters");
+  locBox.innerHTML = "";
+  for (const loc of ["すべて", ...LOCATIONS]) {
+    const b = document.createElement("button");
+    b.className = "loc-btn" + (filterLocation === loc ? " selected" : "");
+    b.innerHTML = loc === "すべて"
+      ? `すべて<span class="cnt">${items.reduce((s, i) => s + (Number(i.quantity) || 0), 0)}個</span>`
+      : `${esc(loc)}<span class="cnt">${locTotals[loc]}個</span>`;
+    b.addEventListener("click", () => { filterLocation = loc; render(); });
+    locBox.appendChild(b);
+  }
+
+  // 一覧（期限が近い順、未登録は最後）
+  const filtered = items
+    .filter(it => filterLocation === "すべて" || it.location === filterLocation)
+    .filter(it => filterStatus === "すべて" || statusOf(it) === filterStatus)
+    .filter(it => !searchText || (it.name || "").includes(searchText))
+    .sort((a, b) => {
+      const da = daysLeft(a), db = daysLeft(b);
+      if (da === null && db === null) return (a.name || "").localeCompare(b.name || "", "ja");
+      if (da === null) return 1;
+      if (db === null) return -1;
+      return da - db;
+    });
+
+  const list = $("item-list");
+  list.innerHTML = "";
+  for (const it of filtered) {
+    const st = statusOf(it);
+    const dl = daysLabel(it);
+    const div = document.createElement("div");
+    div.className = `item st-${st}`;
+    div.innerHTML = `
+      <div class="item-top">
+        <div>
+          <div class="item-name">${esc(it.name)}</div>
+          <span class="item-loc">${esc(it.location)}</span>
+        </div>
+      </div>
+      <div class="item-expiry">${esc(expiryLabel(it))}　<span class="days ${dl.cls}">${esc(dl.text)}</span></div>
+      ${it.memo ? `<div class="item-memo">${esc(it.memo)}</div>` : ""}
+      <div class="item-actions">
+        <div class="qty">
+          <button class="qty-btn" data-act="dec" aria-label="1つ減らす">−</button>
+          <div class="qty-num">${Number(it.quantity) || 0}${esc(it.unit || "個")}</div>
+          <button class="qty-btn" data-act="inc" aria-label="1つ増やす">＋</button>
+        </div>
+        <button class="btn btn-small" data-act="edit">編集</button>
+      </div>`;
+    div.querySelector('[data-act="inc"]').addEventListener("click", () => changeQty(it, +1));
+    div.querySelector('[data-act="dec"]').addEventListener("click", () => changeQty(it, -1));
+    div.querySelector('[data-act="edit"]').addEventListener("click", () => openModal(it));
+    list.appendChild(div);
+  }
+
+  const empty = $("empty-msg");
+  if (filtered.length === 0) {
+    empty.textContent = items.length === 0
+      ? "まだ何も登録されていません。下のボタンから、チェックしながら1つずつ登録しましょう。"
+      : "条件に合うものがありません。絞り込みや検索を変えてみてください。";
+    empty.classList.remove("hidden");
+  } else empty.classList.add("hidden");
+}
+
+document.querySelectorAll("[data-status-filter]").forEach(el => {
+  el.addEventListener("click", () => {
+    filterStatus = (filterStatus === el.dataset.statusFilter) ? "すべて" : el.dataset.statusFilter;
+    render();
+  });
+});
+$("search").addEventListener("input", (e) => { searchText = e.target.value.trim(); render(); });
+
+// ---------- 個数増減 ----------
+async function changeQty(item, delta) {
+  const next = Math.max(0, (Number(item.quantity) || 0) + delta);
+  if (next === item.quantity) return;
+  try {
+    await updateDoc(doc(db, "items", item.id), {
+      quantity: next, updatedAt: serverTimestamp(), updatedBy: currentUser.email
+    });
+  } catch (e) { alert("個数の更新に失敗しました: " + e.message); }
+}
+
+// ---------- 登録・編集モーダル ----------
+let editingId = null;
+let formLocation = LOCATIONS[0];
+let formExpiryType = "date";
+
+function renderFormLocs() {
+  const box = $("form-locs");
+  box.innerHTML = "";
+  for (const loc of LOCATIONS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "loc-btn" + (formLocation === loc ? " selected" : "");
+    b.textContent = loc;
+    b.addEventListener("click", () => { formLocation = loc; renderFormLocs(); });
+    box.appendChild(b);
+  }
+}
+function setExpiryType(type) {
+  formExpiryType = type;
+  document.querySelectorAll("#expiry-seg button").forEach(b =>
+    b.classList.toggle("selected", b.dataset.expiryType === type));
+  $("f-expiry-date").classList.toggle("hidden", type !== "date");
+  $("f-expiry-month").classList.toggle("hidden", type !== "month");
+}
+document.querySelectorAll("#expiry-seg button").forEach(b =>
+  b.addEventListener("click", () => setExpiryType(b.dataset.expiryType)));
+
+function openModal(item) {
+  editingId = item ? item.id : null;
+  $("modal-title").textContent = item ? "非常食を編集" : "非常食を登録";
+  $("f-name").value = item?.name || "";
+  $("f-qty").value = item?.quantity ?? 1;
+  $("f-unit").value = item?.unit || "個";
+  formLocation = item?.location && LOCATIONS.includes(item.location)
+    ? item.location
+    : (filterLocation !== "すべて" ? filterLocation : LOCATIONS[0]);
+  renderFormLocs();
+  setExpiryType(item?.expiryType || "date");
+  $("f-expiry-date").value = item?.expiryType === "date" ? (item.expiry || "") : "";
+  $("f-expiry-month").value = item?.expiryType === "month" ? (item.expiry || "") : "";
+  $("f-memo").value = item?.memo || "";
+  $("btn-delete").classList.toggle("hidden", !item);
+  $("form-error").style.display = "none";
+  $("modal-bg").classList.add("open");
+}
+function closeModal() { $("modal-bg").classList.remove("open"); }
+
+$("btn-add").addEventListener("click", () => openModal(null));
+$("btn-cancel").addEventListener("click", closeModal);
+$("modal-bg").addEventListener("click", (e) => { if (e.target === $("modal-bg")) closeModal(); });
+
+$("btn-save").addEventListener("click", async () => {
+  const name = $("f-name").value.trim();
+  const quantity = Math.max(0, Math.floor(Number($("f-qty").value) || 0));
+  const unit = $("f-unit").value.trim() || "個";
+  const memo = $("f-memo").value.trim();
+  let expiry = null;
+  if (formExpiryType === "date") expiry = $("f-expiry-date").value || null;
+  if (formExpiryType === "month") expiry = $("f-expiry-month").value || null;
+
+  const err = $("form-error");
+  const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+  if (!name) return fail("名前を入力してください。");
+  if (formExpiryType !== "none" && !expiry) return fail("賞味期限を入力するか、「未登録」を選んでください。");
+
+  const data = {
+    name, quantity, unit, location: formLocation,
+    expiryType: formExpiryType, expiry, memo,
+    updatedAt: serverTimestamp(), updatedBy: currentUser.email
+  };
+  $("btn-save").disabled = true;
+  try {
+    if (editingId) await updateDoc(doc(db, "items", editingId), data);
+    else await addDoc(itemsCol, { ...data, createdAt: serverTimestamp(), createdBy: currentUser.email });
+    closeModal();
+  } catch (e) {
+    fail(e.code === "permission-denied"
+      ? "保存できませんでした。このメールアドレスが許可リストに入っているか確認してください（手順書ステップ4）。"
+      : "保存に失敗しました: " + e.message);
+  } finally { $("btn-save").disabled = false; }
+});
+
+$("btn-delete").addEventListener("click", async () => {
+  if (!editingId) return;
+  if (!confirm("この非常食を一覧から削除しますか？")) return;
+  try {
+    await deleteDoc(doc(db, "items", editingId));
+    closeModal();
+  } catch (e) { alert("削除に失敗しました: " + e.message); }
+});
+</script>
+</body>
+</html>
