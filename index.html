@@ -86,6 +86,8 @@
   .item.st-ok{border-left-color:var(--green);}
   .item-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px;}
   .item-name{font-size:17px; font-weight:800; word-break:break-all;}
+  .item-tag{display:inline-block; background:#e8f0fe; color:#1a56db; border-radius:999px;
+    padding:2px 10px; font-size:13px; font-weight:700; margin-top:4px; margin-left:6px;}
   .item-loc{display:inline-block; background:var(--gray-bg); border-radius:999px;
             padding:2px 10px; font-size:12px; font-weight:700; margin-top:4px;}
   .item-expiry{font-size:14px; margin-top:6px;}
@@ -197,6 +199,7 @@
     </div>
 
     <div class="locs" id="loc-filters"></div>
+    <div class="locs" id="tag-filters"></div>
 
     <input type="search" id="search" placeholder="名前で検索（例：ようかん）">
     <div style="height:12px"></div>
@@ -238,6 +241,9 @@
 
     <label>置き場所</label>
     <div class="form-locs" id="form-locs"></div>
+
+    <label>タグ</label>
+    <div class="form-locs" id="form-tags"></div>
 
     <label>賞味期限</label>
     <div class="seg" id="expiry-seg">
@@ -302,6 +308,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const LOCATIONS = ["収納", "颯希のバック", "颯志のバック", "真奈美のバック", "修のバック"];
+const TAGS = ["米", "カレー", "餅", "パスタ", "味噌汁・スープ", "缶詰", "ゼリー飲料", "飲み物", "おやつ"];
 const SOON_DAYS = 30;
 
 const $ = (id) => document.getElementById(id);
@@ -322,6 +329,7 @@ const itemsCol = collection(db, "items");
 let currentUser = null;
 let items = [];               // Firestoreから受け取った全アイテム
 let filterLocation = "すべて";
+let filterTag = "すべて";
 let filterStatus = "すべて";  // expired / soon / ok / すべて
 let searchText = "";
 let unsubscribe = null;
@@ -497,17 +505,33 @@ function render() {
     locBox.appendChild(b);
   }
 
-  // 一覧（期限が近い順、未登録は最後）
+  // タグフィルター
+  const tagBox = $("tag-filters");
+  tagBox.innerHTML = "";
+  for (const tag of ["すべて", ...TAGS]) {
+    const b = document.createElement("button");
+    b.className = "loc-btn" + (filterTag === tag ? " selected" : "");
+    const cnt = tag === "すべて"
+      ? items.reduce((s2, i) => s2 + (Number(i.quantity) || 0), 0)
+      : items.filter(i => i.tag === tag).reduce((s2, i) => s2 + (Number(i.quantity) || 0), 0);
+    b.innerHTML = `${esc(tag)}<span class="cnt">${cnt}個</span>`;
+    b.addEventListener("click", () => { filterTag = tag; render(); });
+    tagBox.appendChild(b);
+  }
+
+  // 一覧（期限が近い順、同じ期限は50音順、未登録は最後）
   const filtered = items
     .filter(it => filterLocation === "すべて" || it.location === filterLocation)
+    .filter(it => filterTag === "すべて" || it.tag === filterTag)
     .filter(it => filterStatus === "すべて" || statusOf(it) === filterStatus)
-    .filter(it => !searchText || (it.name || "").includes(searchText))
+    .filter(it => !searchText || (it.name || "").includes(searchText) || (it.tag || "").includes(searchText))
     .sort((a, b) => {
       const da = daysLeft(a), db = daysLeft(b);
       if (da === null && db === null) return (a.name || "").localeCompare(b.name || "", "ja");
       if (da === null) return 1;
       if (db === null) return -1;
-      return da - db;
+      if (da !== db) return da - db;
+      return (a.name || "").localeCompare(b.name || "", "ja");
     });
 
   const list = $("item-list");
@@ -521,7 +545,7 @@ function render() {
       <div class="item-top">
         <div>
           <div class="item-name">${esc(it.name)}</div>
-          <span class="item-loc">${esc(it.location)}</span>
+          <span class="item-loc">${esc(it.location)}</span>${it.tag ? `<span class="item-tag">${esc(it.tag)}</span>` : ""}
         </div>
       </div>
       <div class="item-expiry">${esc(expiryLabel(it))}　<span class="days ${dl.cls}">${esc(dl.text)}</span></div>
@@ -571,6 +595,7 @@ async function changeQty(item, delta) {
 // ---------- 登録・編集モーダル ----------
 let editingId = null;
 let formLocation = LOCATIONS[0];
+let formTag = "";
 let formExpiryType = "date";
 
 function renderFormLocs() {
@@ -582,6 +607,18 @@ function renderFormLocs() {
     b.className = "loc-btn" + (formLocation === loc ? " selected" : "");
     b.textContent = loc;
     b.addEventListener("click", () => { formLocation = loc; renderFormLocs(); });
+    box.appendChild(b);
+  }
+}
+function renderFormTags() {
+  const box = $("form-tags");
+  box.innerHTML = "";
+  for (const tag of ["", ...TAGS]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "loc-btn" + (formTag === tag ? " selected" : "");
+    b.textContent = tag || "なし";
+    b.addEventListener("click", () => { formTag = tag; renderFormTags(); });
     box.appendChild(b);
   }
 }
@@ -605,6 +642,8 @@ function openModal(item) {
     ? item.location
     : (filterLocation !== "すべて" ? filterLocation : LOCATIONS[0]);
   renderFormLocs();
+  formTag = item?.tag && TAGS.includes(item.tag) ? item.tag : "";
+  renderFormTags();
   setExpiryType(item?.expiryType || "date");
   $("f-expiry-date").value = item?.expiryType === "date" ? (item.expiry || "") : "";
   $("f-expiry-month").value = item?.expiryType === "month" ? (item.expiry || "") : "";
@@ -634,7 +673,7 @@ $("btn-save").addEventListener("click", async () => {
   if (formExpiryType !== "none" && !expiry) return fail("賞味期限を入力するか、「未登録」を選んでください。");
 
   const data = {
-    name, quantity, unit, location: formLocation,
+    name, quantity, unit, location: formLocation, tag: formTag,
     expiryType: formExpiryType, expiry, memo,
     updatedAt: serverTimestamp(), updatedBy: currentUser.email
   };
